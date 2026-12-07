@@ -201,7 +201,3 @@ cd firmware && ./get_cmsis.sh && make
 - MQTT over TLS (`AT+SMSSL`), the broker in the test has no encryption.
 - Compare the GNSS inside the SIM7080G with the separate module.
 - A PCB in KiCad.
-
-## License
-
-MIT
