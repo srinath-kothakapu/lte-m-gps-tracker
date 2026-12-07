@@ -1,6 +1,6 @@
 # LTE-M GPS tracker
 
-[![ci](https://github.com/srinath-kothakapu/lte-m-gps-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/srinath-kothakapu/lte-m-gps-tracker/actions/workflows/ci.yml)
+[![ci](https://github.com/srinath-kothakapu/lte-m-gps-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/srinath-kothakapu/lte-m-gps-tracker/actions/workflows/ci.yml)
 
 Firmware for a battery-powered GPS tracker for a bike: an STM32L432, a SIMCom
 SIM7080G modem for LTE-M / NB-IoT and a GNSS module. The tracker sleeps most of

@@ -11,7 +11,7 @@ jobs:
   unit-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build with address and undefined behaviour sanitizers
         run: |
           cmake -S . -B build -DSANITIZE=ON
@@ -21,7 +21,7 @@ jobs:
   firmware:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: CMSIS headers (pinned versions)
         working-directory: firmware
@@ -29,7 +29,7 @@ jobs:
       - name: Build for the STM32L432KC
         working-directory: firmware
         run: make
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: firmware
           path: |
@@ -40,7 +40,7 @@ jobs:
   end-to-end:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y mosquitto
       - run: sudo systemctl stop mosquitto || true
       - run: pip install -r requirements.txt
@@ -54,7 +54,7 @@ jobs:
           python3 tools/compare.py e2e_out_no_backoff/results.json e2e_out/results.json "without backoff" "with backoff" | tee -a "$GITHUB_STEP_SUMMARY"
           python3 tools/power_budget.py e2e_out | tee -a "$GITHUB_STEP_SUMMARY"
           python3 tools/plot_run.py e2e_out e2e_out/run.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: end-to-end
