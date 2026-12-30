@@ -18,3 +18,6 @@ target_include_directories(tests PRIVATE lib tests)
 
 add_executable(tracker_posix ports/posix/main.c ports/posix/hal_posix.c ${LIB})
 target_include_directories(tracker_posix PRIVATE lib)
+
+add_executable(nmea_dump tools/nmea_dump.c lib/nmea.c)
+target_include_directories(nmea_dump PRIVATE lib)

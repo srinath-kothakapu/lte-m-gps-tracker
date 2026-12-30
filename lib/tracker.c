@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Older than this firmware: the receiver has a wrong date (GPS week rollover) */
+#define UNIX_MIN 1767225600u   /* 2026-01-01 */
+
 static void logf_(const char *fmt, unsigned long a, unsigned long b, unsigned long c)
 {
     char msg[128];
@@ -81,7 +84,7 @@ static void finish_gnss(tracker *t, bool got_fix)
     r.bat_mv = hal_battery_mv();
     if (got_fix) {
         t->st.fixes++;
-        if (t->fix.unix_time) {
+        if (t->fix.unix_time >= UNIX_MIN) {
             t->unix_ref = t->fix.unix_time;
             t->unix_ref_ms = hal_ms();
         }
@@ -205,7 +208,7 @@ void tracker_poll(tracker *t)
         while (hal_uart_read(PORT_GNSS, &b, 1) > 0) {
             if (nmea_feed(&t->nmea, (char)b, &t->fix) && t->fix.valid
                 && t->fix.quality > 0 && t->fix.sats >= 4 && t->fix.hdop_d <= t->cfg->hdop_max_d
-                && t->nmea.n_rmc > 0 && t->nmea.n_gga > 0) {
+                && t->nmea.n_rmc > 0 && t->nmea.n_gga > 0 && nmea_positions_agree(&t->fix)) {
                 finish_gnss(t, true);
                 return;
             }

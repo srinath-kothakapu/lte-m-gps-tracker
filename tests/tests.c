@@ -84,6 +84,23 @@ TEST(nmea_south_west)
     CHECK_EQ(f.speed_dkmh, 0);
 }
 
+/* Two sentences from a real Telit HE910 modem after the GPS week rollover of
+ * 6 April 2019 (gpsd test/daemon/april6_2019.log): year "-1", then year 99. */
+TEST(nmea_real_modem_wrong_date)
+{
+    nmea_parser p;
+    nmea_fix f = {0};
+    nmea_init(&p);
+    CHECK(feed(&p, "$GPRMC,000231.099,A,4829.0005,N,00022.0015,E,0.15,212.28,2208-1,,,A*73", &f));
+    CHECK(f.valid);
+    CHECK_EQ(f.lat_ude, 48483342);
+    CHECK_EQ(f.unix_time, 0);
+    CHECK(feed(&p, "$GPRMC,000231.42,A,4829.0005,N,00022.0016,E,0.16,212.28,220899,,,A*59", &f));
+    CHECK_EQ(f.unix_time, 935280151);   /* 1999-08-22, the tracker does not use it */
+    CHECK(feed(&p, "$GPRMC,250231.00,A,4829.0005,N,00022.0016,E,0.16,212.28,220826,,,A*5C", &f));
+    CHECK_EQ(f.unix_time, 0);
+}
+
 TEST(nmea_no_fix_and_garbage)
 {
     nmea_parser p;
@@ -377,6 +394,36 @@ TEST(tracker_first_report)
     CHECK(strstr(p, "\"sat\":8,\"hdop\":0.9") != NULL);   /* not the HDOP 3.5 fix */
 }
 
+/* the position is good, the date is from before the week rollover */
+TEST(tracker_ignores_wrong_date)
+{
+    static const char *const s[] = {
+        "$GPRMC,000231.42,A,4829.0005,N,00022.0016,E,0.16,212.28,220899,,,A*59",
+        "$GPGGA,000231.42,4829.0005,N,00022.0016,E,1,08,0.9,115.3,M,47.9,M,,*62" };
+    tracker t;
+    modem_happy_rules();
+    fake_gnss_script(s, 2);
+    tracker_init(&t, &TCFG);
+    run_until(&t, 100000);
+    CHECK_EQ(t.st.sent, 1);
+    CHECK(strstr(fake_modem_payloads(), "\"fix\":1") != NULL);
+    CHECK(strstr(fake_modem_payloads(), "\"t\":0,") != NULL);
+}
+
+/* RMC with a correct checksum but a position far away from GGA: damaged, not used */
+TEST(tracker_rmc_and_gga_disagree)
+{
+    static const char *const s[] = {
+        "$GNRMC,123519.00,A,4800.74070,N,00824.25926,E,8.100,84.4,071226,,,A*70", GGA, RMC, GGA };
+    tracker t;
+    modem_happy_rules();
+    fake_gnss_script(s, 4);
+    tracker_init(&t, &TCFG);
+    run_until(&t, 100000);
+    CHECK_EQ(t.st.fixes, 1);
+    CHECK(strstr(fake_modem_payloads(), "\"lat\":49.012345,") != NULL);
+}
+
 TEST(tracker_moving_then_parked)
 {
     tracker t;
@@ -498,6 +545,7 @@ int main(void)
     RUN(nmea_time);
     RUN(nmea_rmc_gga);
     RUN(nmea_south_west);
+    RUN(nmea_real_modem_wrong_date);
     RUN(nmea_no_fix_and_garbage);
     RUN(report_json_format);
     RUN(queue_order_and_overflow);
@@ -509,6 +557,8 @@ int main(void)
     RUN(modem_power_down_fallback);
     RUN(modem_not_answering);
     RUN(tracker_first_report);
+    RUN(tracker_ignores_wrong_date);
+    RUN(tracker_rmc_and_gga_disagree);
     RUN(tracker_moving_then_parked);
     RUN(tracker_motion_alarm);
     RUN(tracker_no_fix_sends_last_position);

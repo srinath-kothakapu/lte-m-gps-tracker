@@ -24,6 +24,8 @@ typedef struct {
     uint8_t sats;
     uint16_t hdop_d;        /* 0.1 */
     int32_t alt_dm;         /* altitude in 0.1 m */
+    int32_t gga_lat_ude;    /* position in GGA, to compare with RMC */
+    int32_t gga_lon_ude;
 } nmea_fix;
 
 typedef struct {
@@ -37,6 +39,10 @@ typedef struct {
 void nmea_init(nmea_parser *p);
 /* returns true when a complete RMC or GGA sentence updated fix */
 bool nmea_feed(nmea_parser *p, char c, nmea_fix *fix);
+
+/* RMC and GGA give the same position, within 0.002 degrees (about 200 m).
+ * The NMEA checksum has only 8 bits, so 1 of 256 damaged sentences gets through. */
+bool nmea_positions_agree(const nmea_fix *fix);
 
 /* exposed for tests */
 bool nmea_checksum_ok(const char *sentence);

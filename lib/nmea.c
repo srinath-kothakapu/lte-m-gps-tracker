@@ -100,6 +100,23 @@ static bool parse_angle(const char *v, const char *hemi, int32_t *out)
 
 static int two(const char *s) { return (s[0] - '0') * 10 + (s[1] - '0'); }
 
+/* "hhmmss" or "hhmmss.ss" and "ddmmyy" -> unix time, 0 if one of them is not possible.
+ * A checksum doesn't help here: some receivers send a broken date with a correct one. */
+static uint32_t parse_time(const char *hms, const char *dmy)
+{
+    if (strlen(hms) < 6 || strlen(dmy) != 6)
+        return 0;
+    for (int i = 0; i < 6; i++)
+        if (hms[i] < '0' || hms[i] > '9' || dmy[i] < '0' || dmy[i] > '9')
+            return 0;
+    int d = two(dmy), m = two(dmy + 2);
+    if (d < 1 || d > 31 || m < 1 || m > 12 || two(hms) > 23 || two(hms + 2) > 59 || two(hms + 4) > 60)
+        return 0;
+    int y = two(dmy + 4);
+    y += y >= 80 ? 1900 : 2000;   /* GPS started in 1980 */
+    return nmea_unix_time(y, m, d, two(hms), two(hms + 2), two(hms + 4));
+}
+
 static bool parse_rmc(char **f, int n, nmea_fix *fix)
 {
     /* RMC,time,status,lat,N,lon,E,speed_kn,course,date,... */
@@ -118,10 +135,7 @@ static bool parse_rmc(char **f, int n, nmea_fix *fix)
     int64_t c;
     if (parse_fixed(f[8], 1, &c))
         fix->course_dd = (uint16_t)c;
-    if (strlen(f[1]) >= 6 && strlen(f[9]) == 6) {
-        fix->unix_time = nmea_unix_time(2000 + two(f[9] + 4), two(f[9] + 2), two(f[9]),
-                                        two(f[1]), two(f[1] + 2), two(f[1] + 4));
-    }
+    fix->unix_time = parse_time(f[1], f[9]);
     return true;
 }
 
@@ -130,6 +144,8 @@ static bool parse_gga(char **f, int n, nmea_fix *fix)
     /* GGA,time,lat,N,lon,E,quality,sats,hdop,alt,M,... */
     if (n < 10)
         return false;
+    if (!parse_angle(f[2], f[3], &fix->gga_lat_ude) || !parse_angle(f[4], f[5], &fix->gga_lon_ude))
+        fix->gga_lat_ude = fix->gga_lon_ude = INT32_MAX;
     fix->quality = (uint8_t)(f[6][0] ? f[6][0] - '0' : 0);
     int64_t v;
     fix->sats = parse_fixed(f[7], 0, &v) ? (uint8_t)v : 0;
@@ -137,6 +153,13 @@ static bool parse_gga(char **f, int n, nmea_fix *fix)
     if (parse_fixed(f[9], 1, &v))
         fix->alt_dm = (int32_t)v;
     return true;
+}
+
+bool nmea_positions_agree(const nmea_fix *f)
+{
+    int64_t dlat = (int64_t)f->lat_ude - f->gga_lat_ude;
+    int64_t dlon = (int64_t)f->lon_ude - f->gga_lon_ude;
+    return dlat > -2000 && dlat < 2000 && dlon > -2000 && dlon < 2000;
 }
 
 static bool handle(nmea_parser *p, nmea_fix *fix)

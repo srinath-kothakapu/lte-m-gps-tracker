@@ -18,6 +18,14 @@ jobs:
           cmake --build build
       - run: ./build/tests
 
+  real-receiver-logs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: cmake -S . -B build && cmake --build build
+      - run: tools/get_real_logs.sh real_logs
+      - run: python3 tools/real_logs.py real_logs | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
+
   firmware:
     runs-on: ubuntu-latest
     steps:

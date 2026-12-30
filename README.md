@@ -16,7 +16,7 @@ the battery goes.
 in CI (15.5 KB flash, 8 KB RAM). The logic above the hardware layer is the same
 C code on the PC, and it is tested there:
 
-- 144 unit test checks with a scripted fake hardware layer, built with address
+- 157 unit test checks with a scripted fake hardware layer, built with address
   and undefined-behaviour sanitizers
 - an end-to-end run: the firmware runs on Linux and talks over serial ports
   (pseudo terminals) to a simulated SIM7080G, GNSS module and accelerometer.
@@ -25,7 +25,8 @@ C code on the PC, and it is tested there:
   ride through Karlsruhe with a 4-minute gap in mobile coverage, and a garage
   without GNSS reception.
 
-The network and GNSS delays in the simulator are settings of mine, not
+The GNSS part is also checked with **logs of real receivers**, see below. The
+network and GNSS delays in the simulator are settings of mine, not
 measurements, and so are the currents in the power budget below. The planned
 hardware is in [docs/hardware.md](docs/hardware.md).
 
@@ -39,6 +40,37 @@ hardware is in [docs/hardware.md](docs/hardware.md).
  | at.c        AT client          |
  | report.c    JSON payload       |<-- accelerometer interrupt (motion)
  +--------------------------------+
+```
+
+## Tested with real GNSS receivers
+
+`tools/real_logs.py` feeds 124 logs into the firmware's parser: the receiver
+logs collected by the [gpsd](https://gpsd.io) project (u-blox, Quectel, Telit,
+SiRF, MediaTek and many more) and [two longer recordings](https://github.com/esutton/gps-nmea-log-files).
+Every field is compared with a second, independent decoder in Python.
+
+| | Result |
+|---|---|
+| RMC and GGA sentences | 9409 |
+| wrong with the first version | 1 |
+| wrong now | **0** |
+| real RMC/GGA pairs that agree within 0.002 degrees | 4041 of 4042 |
+
+**A real modem with a wrong date.** The one wrong sentence came from a Telit
+HE910, a cellular modem with GNSS, after the GPS week rollover of 6 April 2019. It
+sent the date `2208-1`, with a correct checksum, and later the year 99. The
+position was good, but the tracker would have used the wrong time for its reports. Now
+impossible dates are ignored, and so is every date before this firmware existed.
+
+**The checksum is not enough.** I removed bytes at random from 4172 real
+sentences, as when a UART buffer overflows. 15 still had a correct checksum,
+because it has only 8 bits, and 7 of these gave a position more than 0.002
+degrees (about 200 m) off. The tracker now only takes a fix when RMC and GGA
+give the same position.
+
+```sh
+tools/get_real_logs.sh real_logs
+python3 tools/real_logs.py real_logs
 ```
 
 ## Results of the end-to-end run

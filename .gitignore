@@ -3,3 +3,4 @@ firmware/build/
 firmware/cmsis/
 e2e_out*/
 __pycache__/
+real_logs/
